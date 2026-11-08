@@ -12,6 +12,7 @@ import { renderMarkdown } from './core/markdown.js';
 /** @type {{id:string, path:string, title:string}[]} */
 export const DOCS = [
   { id: 'DATA_SOURCES.md', path: './docs/DATA_SOURCES.md', title: 'مصادر البيانات والرخص' },
+  { id: 'COMPARISON-WITH-QURAN-COM.md', path: './docs/COMPARISON-WITH-QURAN-COM.md', title: 'مقارنة صريحة مع Quran.com' },
   { id: 'DEPLOY-GITHUB-PAGES.md', path: './docs/DEPLOY-GITHUB-PAGES.md', title: 'النشر على GitHub Pages' },
   { id: 'MIGRATION-FROM-ANDROID.md', path: './docs/MIGRATION-FROM-ANDROID.md', title: 'الترحيل من مشروع أندرويد' },
   { id: 'TESTING.md', path: './docs/TESTING.md', title: 'استراتيجية الاختبار' },

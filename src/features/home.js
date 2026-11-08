@@ -1,8 +1,9 @@
 /**
  * Home: continue reading, juz navigation, search entry point and the surah index.
  */
-import { h, clear, debounce } from '../core/dom.js';
+import { h, clear, debounce, toast } from '../core/dom.js';
 import { JUZ_NAMES, JUZ_PAGE_STARTS, toArabicDigits } from '../core/quran-info.js';
+import { RECITERS, STYLE_LABELS } from '../data/audio.js';
 import { SURAHS, getSurah } from '../data/surahs.js';
 
 /**
@@ -52,6 +53,54 @@ export async function render(ctx) {
   }
 
   container.append(resume);
+
+  // ------------------------------------------------------- quick reciter picker
+  // The reciter can be changed straight from the home page, without going into
+  // Settings, and listening starts from wherever the reader stopped.
+  const reciterSelect = h('select', { class: 'select', 'aria-label': 'اختيار القارئ' });
+  for (const [style, label] of Object.entries(STYLE_LABELS)) {
+    const group = RECITERS.filter((reciter) => reciter.style === style);
+    if (!group.length) continue;
+    reciterSelect.append(
+      h(
+        'optgroup',
+        { label },
+        group.map((reciter) =>
+          h('option', {
+            value: reciter.id,
+            text: `${reciter.name} — ${toArabicDigits(String(reciter.defaultRate))}×`,
+          }),
+        ),
+      ),
+    );
+  }
+  reciterSelect.value = state.settings.reciterId;
+  reciterSelect.addEventListener('change', () => {
+    const reciter = ctx.player.setReciter(reciterSelect.value);
+    toast(`${reciter.name} — السرعة ${toArabicDigits(String(reciter.defaultRate))}×`);
+  });
+
+  const listenButton = h('button', {
+    class: 'btn btn--primary',
+    type: 'button',
+    text: '▶ استمع',
+    onclick: () => {
+      const position = lastRead ?? { surah: 1, ayah: 1 };
+      ctx.player.playSurah(position.surah, position.ayah);
+      toast(
+        `التلاوة: سورة ${getSurah(position.surah)?.nameArabic ?? ''} من الآية ${toArabicDigits(position.ayah)}`,
+      );
+    },
+  });
+
+  container.append(
+    h('div', { class: 'card quick-reciter' }, [
+      h('span', { class: 'field__label', text: 'القارئ' }),
+      reciterSelect,
+      listenButton,
+      h('a', { class: 'btn btn--ghost', href: '#/settings', text: 'كل الإعدادات' }),
+    ]),
+  );
 
   // ------------------------------------------------------------------- search
   const searchForm = h('form', { class: 'search-inline', role: 'search' }, [

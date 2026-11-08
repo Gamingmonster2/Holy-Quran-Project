@@ -97,7 +97,32 @@ test('settings persist, validate keys and reset to defaults', () => {
 
   assertThrows(() => store.setSetting('nope', 1));
   reloaded.resetSettings();
-  assertEqual(reloaded.getSetting('theme'), 'auto');
+  assertEqual(reloaded.getSetting('theme'), 'sepia');
+});
+
+test('the default theme is the beige one, with only three real themes', () => {
+  const settings = freshStore().getState().settings;
+  assertEqual(settings.theme, 'sepia', 'beige is the default: easiest on the eye');
+  assertEqual(settings.rateMode, 'auto', 'speed follows the reciter by default');
+  assertEqual(settings.memorizationMode, false);
+  assertEqual(settings.ayahRepeatCount, 3);
+  assertEqual(settings.surahRepeat, false);
+});
+
+test('audio settings survive a reload', () => {
+  const storage = createStorage(memoryStorage());
+  const store = createStore({ storage });
+  store.setSetting('reciterId', 'husary-muallim');
+  store.setSetting('memorizationMode', true);
+  store.setSetting('ayahRepeatCount', 5);
+  store.setSetting('rateMode', 'manual');
+  store.setSetting('playbackRate', 0.8);
+
+  const reloaded = createStore({ storage });
+  assertEqual(reloaded.getSetting('reciterId'), 'husary-muallim');
+  assertEqual(reloaded.getSetting('memorizationMode'), true);
+  assertEqual(reloaded.getSetting('ayahRepeatCount'), 5);
+  assertEqual(reloaded.getSetting('playbackRate'), 0.8);
 });
 
 test('export and import round-trip bookmarks and tags', () => {

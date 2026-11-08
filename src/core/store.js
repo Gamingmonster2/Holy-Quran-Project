@@ -18,21 +18,29 @@ export const STORAGE_KEYS = {
 };
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  /** auto | light | dark | sepia */
-  theme: 'auto',
+  /** sepia | light | dark | auto — beige is the default, easiest on the eye */
+  theme: 'sepia',
   /** 1..6 text scale steps */
   fontSize: 3,
   /** edition id from src/data/translations.js */
   translationEdition: 'ara-sirajtafseer',
   translationEnabled: true,
+  /** tafsir edition id from src/data/tafsirs.js */
+  tafsirEdition: 'ar-tafsir-muyassar',
+  tafsirEnabled: false,
   /** '' means "use the built-in list of mushaf image mirrors" */
   mushafImageBase: '',
   reciterId: 'alafasy',
-  /** off | one | all */
-  repeatMode: 'off',
+  /** auto = follow the reciter's own pace | manual = pinned playbackRate */
+  rateMode: 'auto',
+  playbackRate: 1,
+  /** repeat every ayah to help memorisation */
+  memorizationMode: false,
+  /** how many times each ayah is repeated in memorisation mode */
+  ayahRepeatCount: 3,
+  /** keep going into the next surah after the last ayah */
+  surahRepeat: false,
   autoScroll: true,
-  /** show the ayah text panel on the mushaf page reader */
-  showPageOverlay: true,
 });
 
 export const MAX_RECENT_PAGES = 30;

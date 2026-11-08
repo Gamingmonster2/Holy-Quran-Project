@@ -24,3 +24,9 @@ local.properties
 app/
 *.apk
 *.aar
+
+# An unrelated project that ended up inside this folder for a while. It is its
+# own git repository, so committing it here would create a broken embedded
+# repo. Ignored as a safety net until it is moved out for good.
+island-ly/
+

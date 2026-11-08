@@ -9,6 +9,8 @@ import { createStore } from './core/store.js';
 import { createApi } from './data/api.js';
 import { createAudioPlayer } from './data/audio.js';
 import { createTranslations } from './data/translations.js';
+import { createPageImages } from './data/pages.js';
+import { createTafsirs } from './data/tafsirs.js';
 import { createAudioBar } from './features/audio-bar.js';
 import * as ayahReader from './features/ayah-reader.js';
 import * as bookmarksPage from './features/bookmarks-page.js';
@@ -35,6 +37,8 @@ const dialogHost = /** @type {HTMLElement} */ (qs('#dialog-host'));
 const store = createStore();
 const api = createApi();
 const translations = createTranslations();
+const pages = createPageImages();
+const tafsirs = createTafsirs();
 const player = createAudioPlayer({ store });
 
 /** @type {(() => void)[]} */
@@ -53,7 +57,7 @@ function applyTheme() {
   document.documentElement.dataset.themePreference = theme;
   const meta = qs('meta[name="theme-color"]');
   if (meta) {
-    const colors = { light: '#f7f5ef', dark: '#11161b', sepia: '#f3ead7' };
+    const colors = { sepia: '#f6ecd9', light: '#f1f1f1', dark: '#121212' };
     meta.setAttribute('content', colors[resolved] ?? colors.light);
   }
 }
@@ -129,12 +133,15 @@ const ctx = {
   store,
   api,
   translations,
+  pages,
+  tafsirs,
   player,
   navigate: (path) => router.navigate(path),
   rerender: () => renderRoute(currentRoute, { keepScroll: true }),
   onCleanup: (fn) => cleanups.push(fn),
   openTagDialog,
   getSetting: (key) => store.getSetting(key),
+  toast,
 };
 
 // --------------------------------------------------------------------- routing

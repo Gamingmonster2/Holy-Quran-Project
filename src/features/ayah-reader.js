@@ -56,6 +56,20 @@ export async function render(ctx, route) {
     }
   }
 
+  // Tafsir is optional, and is served from the local copy once downloaded.
+  /** @type {Map<number, string>} */
+  let tafsirByAyah = new Map();
+  let tafsirFailed = false;
+  if (settings.tafsirEnabled && settings.tafsirEdition) {
+    try {
+      const verses = await ctx.tafsirs.getSurah(settings.tafsirEdition, surahNumber);
+      tafsirByAyah = new Map(verses.map((verse) => [verse.ayah, verse.text]));
+      tafsirFailed = verses.length === 0;
+    } catch {
+      tafsirFailed = true;
+    }
+  }
+
   ctx.store.setLastRead({ surah: surahNumber, ayah: targetAyah || 1, page: surah.pageStart });
   ctx.store.addRecentPage(surah.pageStart, { surah: surahNumber, ayah: targetAyah || 1 });
 
@@ -109,6 +123,15 @@ export async function render(ctx, route) {
     }),
     h('span', { class: 'toolbar__spacer' }),
     h('button', {
+      class: 'btn',
+      type: 'button',
+      text: settings.tafsirEnabled ? 'إخفاء التفسير' : 'إظهار التفسير',
+      onclick: () => {
+        ctx.store.setSetting('tafsirEnabled', !settings.tafsirEnabled);
+        ctx.rerender();
+      },
+    }),
+    h('button', {
       class: 'btn btn--icon',
       type: 'button',
       title: 'تصغير الخط',
@@ -131,6 +154,16 @@ export async function render(ctx, route) {
       h('span', {
         class: `toolbar__hint${translationFailed ? ' toolbar__hint--warn' : ''}`,
         text: translationFailed ? 'الترجمة غير متاحة حاليًا' : editionLabel(settings.translationEdition),
+      }),
+    );
+  }
+
+  if (settings.tafsirEnabled) {
+    const active = ctx.tafsirs.list().find((entry) => entry.id === settings.tafsirEdition);
+    toolbar.append(
+      h('span', {
+        class: `toolbar__hint${tafsirFailed ? ' toolbar__hint--warn' : ''}`,
+        text: tafsirFailed ? 'التفسير غير متاح حاليًا' : active?.name ?? '',
       }),
     );
   }
@@ -211,6 +244,12 @@ export async function render(ctx, route) {
           ]),
           h('p', { class: 'verse__text', dir: 'rtl', lang: 'ar', text: verse.text }),
           translation ? h('p', { class: 'verse__translation', text: translation }) : null,
+          tafsirByAyah.has(verse.ayah)
+            ? h('details', { class: 'verse__tafsir' }, [
+                h('summary', { text: 'التفسير' }),
+                h('p', { class: 'verse__tafsir-text', dir: 'rtl', text: tafsirByAyah.get(verse.ayah) }),
+              ])
+            : null,
           h('div', { class: 'verse__footer' }, [
             h('button', {
               class: 'link-btn',

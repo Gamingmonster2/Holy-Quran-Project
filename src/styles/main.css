@@ -1,64 +1,90 @@
 /* ============================================================================
    Quran Web — stylesheet
-   RTL-first, three themes (light / dark / sepia), no build step.
+   RTL-first, neutral palette: white/black, night, and beige "old book".
+   No build step.
    ========================================================================= */
 
 /* ------------------------------------------------------------------- tokens */
+/* Base = the beige "old book" theme, which is the default: warm paper with
+   dark brown ink, the most comfortable for long reading. Deliberately neutral
+   so the Quran text is the only thing that draws the eye. */
 :root {
   --font-ui: 'Cairo', 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-quran: 'Amiri Quran', 'KFGQPC Uthman Taha Naskh', 'Noto Naskh Arabic', 'Traditional Arabic', serif;
 
   --reader-scale: 1;
 
-  --bg: #f7f5ef;
-  --bg-elevated: #ffffff;
-  --bg-sunken: #efece3;
-  --text: #1b2320;
-  --text-muted: #5d6b64;
-  --border: #ddd8cb;
-  --accent: #1f6f4a;
-  --accent-soft: #e3f0e8;
-  --accent-text: #ffffff;
-  --danger: #b3261e;
-  --danger-soft: #fbe9e7;
-  --warning-soft: #fdf3d8;
-  --mark: #ffe9a8;
-  --shadow: 0 1px 2px rgb(16 24 20 / 6%), 0 8px 24px rgb(16 24 20 / 8%);
+  --bg: #f6ecd9;
+  --bg-elevated: #fbf5e8;
+  --bg-sunken: #ece0c8;
+  --text: #3b3124;
+  --text-muted: #7a6b52;
+  --border: #ddcfae;
+  --accent: #6b5333;
+  --accent-soft: #eadfc4;
+  --accent-text: #fdf8ee;
+  --danger: #a3352b;
+  --danger-soft: #f5e0dc;
+  --warning-soft: #f7ead0;
+  --mark: #f3d98a;
+  --shadow: 0 1px 2px rgb(80 60 20 / 8%), 0 6px 20px rgb(80 60 20 / 10%);
   --radius: 14px;
   --radius-sm: 9px;
   --header-height: 60px;
   --audio-bar-height: 0px;
 }
 
+/* Beige, stated explicitly so the intent survives a refactor. */
+:root[data-theme='sepia'] {
+  --bg: #f6ecd9;
+  --bg-elevated: #fbf5e8;
+  --bg-sunken: #ece0c8;
+  --text: #3b3124;
+  --text-muted: #7a6b52;
+  --border: #ddcfae;
+  --accent: #6b5333;
+  --accent-soft: #eadfc4;
+  --accent-text: #fdf8ee;
+  --mark: #f3d98a;
+}
+
+/* Day mode: black text on a soft grey page. Pure white is harsh on the eyes,
+   so the background is grey and the cards stay white for contrast. */
+:root[data-theme='light'] {
+  --bg: #f1f1f1;
+  --bg-elevated: #ffffff;
+  --bg-sunken: #e7e7e7;
+  --text: #111111;
+  --text-muted: #636363;
+  --border: #dcdcdc;
+  --accent: #1a1a1a;
+  --accent-soft: #eaeaea;
+  --accent-text: #ffffff;
+  --danger: #b3261e;
+  --danger-soft: #fdecea;
+  --warning-soft: #fdf6e3;
+  --mark: #ffe9a8;
+  --shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 6px 20px rgb(0 0 0 / 7%);
+}
+
+/* Night: neutral dark greys, no colour cast. */
 :root[data-theme='dark'] {
-  --bg: #11161b;
-  --bg-elevated: #1a2128;
-  --bg-sunken: #0c1014;
-  --text: #e8eef0;
-  --text-muted: #9fb0b7;
-  --border: #2b353d;
-  --accent: #4cc38a;
-  --accent-soft: #12312a;
-  --accent-text: #06231a;
+  --bg: #121212;
+  --bg-elevated: #1c1c1c;
+  --bg-sunken: #0b0b0b;
+  --text: #ededed;
+  --text-muted: #a3a3a3;
+  --border: #2f2f2f;
+  --accent: #ededed;
+  --accent-soft: #262626;
+  --accent-text: #121212;
   --danger: #ff8a80;
   --danger-soft: #3a1c1a;
   --warning-soft: #3a3018;
   --mark: #7a6a1f;
-  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 30px rgb(0 0 0 / 35%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 10px 30px rgb(0 0 0 / 40%);
 }
 
-:root[data-theme='sepia'] {
-  --bg: #f3ead7;
-  --bg-elevated: #fbf6e9;
-  --bg-sunken: #e9dcc2;
-  --text: #3b3222;
-  --text-muted: #75674c;
-  --border: #dcccab;
-  --accent: #8a5a1c;
-  --accent-soft: #f0e2c8;
-  --accent-text: #fff8ec;
-  --mark: #f6d98a;
-}
 
 :root[data-font-size='1'] { --reader-scale: 0.82; }
 :root[data-font-size='2'] { --reader-scale: 0.92; }
@@ -367,6 +393,10 @@ p { margin: 0 0 0.8em; }
 .resume__title { font-size: 1.15rem; }
 .resume__meta { font-size: 0.85rem; color: var(--text-muted); }
 
+.quick-reciter { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.quick-reciter .field__label { margin: 0; white-space: nowrap; }
+.quick-reciter .select { flex: 1 1 16rem; max-width: 28rem; }
+
 .index-controls {
   display: flex;
   gap: 0.6rem;
@@ -506,6 +536,39 @@ p { margin: 0 0 0.8em; }
 }
 .verse__ref { margin-inline-start: auto; font-size: 0.78rem; color: var(--text-muted); }
 
+/* Tafsir under an ayah: collapsed by default because it is long. */
+.verse__tafsir { margin: 0.45rem 0 0; }
+.verse__tafsir summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+.verse__tafsir-text {
+  font-size: 0.95rem;
+  line-height: 2;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+  margin: 0.45rem 0 0;
+  white-space: pre-wrap;
+}
+
+/* Tafsir download list in Settings. */
+.tafsir-list { display: grid; gap: 0.5rem; margin: 0.6rem 0; }
+.tafsir-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+}
+.tafsir-row__info { display: flex; flex-direction: column; gap: 0.15rem; flex: 1 1 14rem; min-width: 0; }
+.tafsir-row__note { font-size: 0.8rem; color: var(--text-muted); }
+.tafsir-row__status { font-size: 0.8rem; color: var(--text-muted); }
+.tafsir-row__status.is-ok { color: var(--accent); font-weight: 600; }
+.tafsir-row__actions { display: flex; gap: 0.4rem; }
+
 /* -------------------------------------------------------------------- mushaf */
 .mushaf {
   display: grid;
@@ -526,6 +589,35 @@ p { margin: 0 0 0.8em; }
   transition: opacity 200ms ease;
 }
 .mushaf.is-loaded .mushaf__image { opacity: 1; }
+
+/* Download progress for the (large) page images. */
+.mushaf-progress { display: grid; gap: 0.45rem; width: 100%; max-width: 780px; margin-bottom: 0.8rem; }
+.mushaf-progress[hidden] { display: none; }
+.mushaf-progress__track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.mushaf-progress__bar {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 150ms linear;
+}
+.mushaf-progress__text { font-size: 0.85rem; color: var(--text-muted); text-align: center; }
+
+.mushaf__badge {
+  margin-top: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.15rem 0.65rem;
+}
+.mushaf__badge[hidden] { display: none; }
 
 .mushaf__text { width: 100%; max-width: 780px; }
 .mushaf__ayah {
@@ -686,6 +778,23 @@ body:has(.audio-bar:not([hidden])) { --audio-bar-height: 60px; }
 }
 .audio-bar__button:hover { background: var(--accent-soft); }
 .audio-bar__button--play { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-size: 1rem; }
+.audio-bar__button--icon { min-width: 2rem; padding: 0.35rem 0.45rem; }
+.audio-bar__button--rate { min-width: 3.4rem; font-variant-numeric: tabular-nums; }
+/* Manual speed is a deliberate override, so mark it visually. */
+.audio-bar__button--rate.is-manual { border-color: var(--text); color: var(--text); font-weight: 700; }
+.audio-bar__button.is-active { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 700; }
+
+.audio-bar__rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.15rem;
+}
+.audio-bar__rate .audio-bar__button { background: none; border-color: transparent; }
+.audio-bar__rate .audio-bar__button:hover { background: var(--bg-elevated); }
 .audio-bar__info { display: flex; flex-direction: column; line-height: 1.35; min-width: 8rem; flex: 1; }
 .audio-bar__label { font-weight: 600; font-size: 0.9rem; }
 .audio-bar__reciter { font-size: 0.78rem; color: var(--text-muted); }
@@ -693,6 +802,17 @@ body:has(.audio-bar:not([hidden])) { --audio-bar-height: 60px; }
 .audio-bar__status { font-size: 0.78rem; color: var(--text-muted); }
 .audio-bar__status.is-error { color: var(--danger); }
 .audio-bar__link { font-size: 0.85rem; font-weight: 600; }
+.audio-bar__select {
+  font: inherit;
+  font-size: 0.85rem;
+  max-width: 11rem;
+  color: var(--text);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+}
 
 /* ---------------------------------------------------------------- responsive */
 @media (max-width: 620px) {

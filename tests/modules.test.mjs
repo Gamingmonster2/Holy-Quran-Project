@@ -53,7 +53,7 @@ test('page modules expose an async render(ctx, route) contract', async () => {
 });
 
 test('mushaf image mirrors are tried in a deterministic order', async () => {
-  const { pageImageCandidates } = await import('../src/features/mushaf-reader.js');
+  const { pageImageCandidates } = await import('../src/data/pages.js');
   const candidates = pageImageCandidates(7, 'https://mirror.local/pages');
   assertEqual(candidates[0], 'https://mirror.local/pages/7.png', 'a custom mirror always wins');
   assertTrue(candidates.length >= 4);

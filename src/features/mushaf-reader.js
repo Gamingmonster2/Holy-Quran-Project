@@ -3,47 +3,20 @@
  *
  * Route: `#/page/:page` (1..604).
  *
- * The primary image source is the `sufone/medina-mushaf` scans mirrored by
- * jsDelivr, which was verified to return `image/png` for every page and is
- * CORS-friendly and key-free. Two fallbacks follow (the same repository on
- * GitHub's raw host, then the historical quran.com CDN paths), and if all of
- * them fail the page shows the text of its surah instead of a dead end.
- * A custom mirror can be configured in Settings (`mushafImageBase`).
+ * Page images are large (~1.9 MB each), so they are downloaded through
+ * `src/data/pages.js` with a progress bar and cached in IndexedDB. The second
+ * visit to a page is instant and works offline. If every mirror fails, the page
+ * falls back to the text of its surah instead of showing a dead end.
  */
 import { h, toast, clear } from '../core/dom.js';
 import {
   JUZ_NAMES, clampPage, isValidPage, juzForPage, pageLabel, surahForPage, surahsOnPage, toArabicDigits,
 } from '../core/quran-info.js';
+import { formatBytes } from '../data/pages.js';
 import { getSurah } from '../data/surahs.js';
-
-/** @param {number} page @param {number} [width] */
-const pad3 = (page, width = 3) => String(page).padStart(width, '0');
 
 /** How many verses of the fallback text to show before linking out. */
 const FALLBACK_VERSE_LIMIT = 15;
-
-/**
- * Candidate image URLs, most likely first. The first two are the verified
- * mirror; the rest are historical quran.com paths kept as a last resort.
- * @type {((page:number) => string)[]}
- */
-export const PAGE_MIRRORS = [
-  (page) => `https://cdn.jsdelivr.net/gh/sufone/medina-mushaf@master/png-d150/${page}.png`,
-  (page) => `https://raw.githubusercontent.com/sufone/medina-mushaf/master/png-d150/${page}.png`,
-  (page) => `https://static.qurancdn.com/images/pages/madani/${page}.png`,
-  (page) => `https://android.quran.com/data/pages/madani/width_1260/page${pad3(page)}.png`,
-];
-
-/**
- * @param {number} page
- * @param {string} [customBase] e.g. "https://my.mirror/pages"
- */
-export function pageImageCandidates(page, customBase) {
-  const list = [];
-  if (customBase) list.push(`${customBase.replace(/\/+$/, '')}/${page}.png`);
-  list.push(...PAGE_MIRRORS.map((build) => build(page)));
-  return list;
-}
 
 /**
  * @param {any} ctx
@@ -119,25 +92,37 @@ export async function render(ctx, route) {
 
   // ------------------------------------------------------------------ the page
   const imageHost = h('div', { class: 'mushaf' });
+  const progressBar = h('div', { class: 'mushaf-progress__bar' });
+  const progressText = h('span', { class: 'mushaf-progress__text', text: 'جارٍ تحميل صورة الصفحة…' });
+  const progress = h('div', { class: 'mushaf-progress', role: 'status' }, [
+    h('div', { class: 'mushaf-progress__track' }, [progressBar]),
+    progressText,
+  ]);
+  const badge = h('span', { class: 'mushaf__badge', hidden: true });
   const image = h('img', {
     class: 'mushaf__image',
     alt: `صفحة ${toArabicDigits(page)} من المصحف`,
-    loading: 'eager',
     decoding: 'async',
   });
 
-  const candidates = pageImageCandidates(page, settings.mushafImageBase);
-  let candidateIndex = 0;
-  let fallbackShown = false;
+  /** @param {{received:number, total:number}} state */
+  const onProgress = ({ received, total }) => {
+    const percent = total ? Math.min(100, Math.round((received / total) * 100)) : 0;
+    progressBar.style.width = `${percent}%`;
+    progressText.textContent = total
+      ? `جارٍ تحميل صورة الصفحة… ${toArabicDigits(percent)}٪ (${formatBytes(received)} من ${formatBytes(total)})`
+      : `جارٍ تحميل صورة الصفحة… ${formatBytes(received)}`;
+  };
 
+  let fallbackShown = false;
   /**
-   * When every mirror fails, show the surah text for this page rather than an
-   * empty box — the reader can always continue reading.
+   * If every mirror fails, show the surah text rather than an empty box.
    * @param {string} reason
    */
   const showTextFallback = async (reason) => {
     if (fallbackShown) return;
     fallbackShown = true;
+    progress.hidden = true;
     clear(imageHost);
     imageHost.append(
       h('div', { class: 'notice notice--warn' }, [
@@ -148,11 +133,9 @@ export async function render(ctx, route) {
         ]),
       ]),
     );
-
     const textHost = h('div', { class: 'mushaf__text' });
     imageHost.append(textHost);
     textHost.append(h('p', { class: 'loading', text: 'جارٍ تحميل نص السورة…' }));
-
     try {
       const payload = await ctx.api.getSurah(surahNumber);
       clear(textHost);
@@ -166,7 +149,10 @@ export async function render(ctx, route) {
       }
       if (payload.verses.length > FALLBACK_VERSE_LIMIT) {
         textHost.append(
-          h('p', { class: 'field__hint', text: `تُعرض أول ${toArabicDigits(FALLBACK_VERSE_LIMIT)} آية فقط من ${toArabicDigits(payload.verses.length)}.` }),
+          h('p', {
+            class: 'field__hint',
+            text: `تُعرض أول ${toArabicDigits(FALLBACK_VERSE_LIMIT)} آية فقط من ${toArabicDigits(payload.verses.length)}.`,
+          }),
         );
       }
     } catch (error) {
@@ -175,19 +161,42 @@ export async function render(ctx, route) {
     }
   };
 
-  image.addEventListener('load', () => imageHost.classList.add('is-loaded'));
-  image.addEventListener('error', () => {
-    candidateIndex += 1;
-    if (candidateIndex < candidates.length) {
-      image.src = candidates[candidateIndex];
-      return;
-    }
-    showTextFallback('تعذّر تحميل صورة الصفحة من كل المرايا المتاحة');
-  });
-
-  image.src = candidates[0];
-  imageHost.append(image);
+  imageHost.append(progress, image, badge);
   container.append(imageHost);
+
+  // Load in the background so the toolbar is usable immediately.
+  (async () => {
+    try {
+      const result = await ctx.pages.load(page, {
+        customBase: settings.mushafImageBase,
+        onProgress,
+      });
+
+      image.addEventListener('load', () => {
+        imageHost.classList.add('is-loaded');
+        progress.hidden = true;
+      });
+      image.addEventListener('error', () => {
+        showTextFallback('تعذّر تحميل صورة الصفحة من كل المرايا المتاحة');
+      });
+      image.src = result.url;
+
+      if (result.cached) {
+        badge.textContent = 'محفوظة محليًا — تُفتح فورًا';
+        badge.hidden = false;
+      } else if (result.bytes) {
+        badge.textContent = `${formatBytes(result.bytes)} — حُفظت للقراءة دون إنترنت`;
+        badge.hidden = false;
+      }
+
+      // Warm the neighbouring pages so paging feels instant next time.
+      const prefetchOptions = { customBase: settings.mushafImageBase };
+      if (page < 604) ctx.pages.prefetch(page + 1, prefetchOptions);
+      if (page > 1) ctx.pages.prefetch(page - 1, prefetchOptions);
+    } catch (error) {
+      showTextFallback(error?.message ?? 'تعذّر تحميل صورة الصفحة');
+    }
+  })();
 
   container.append(
     h('div', { class: 'mushaf__nav' }, [
@@ -198,18 +207,16 @@ export async function render(ctx, route) {
 
   // ------------------------------------------------------------------ gestures
   let touchStartX = 0;
-  const onTouchStart = (event) => {
+  container.addEventListener('touchstart', (event) => {
     touchStartX = event.changedTouches[0].clientX;
-  };
-  const onTouchEnd = (event) => {
+  }, { passive: true });
+  container.addEventListener('touchend', (event) => {
     const delta = event.changedTouches[0].clientX - touchStartX;
     if (Math.abs(delta) < 60) return;
     // RTL: swiping right moves to the next page.
     if (delta > 0 && page < 604) ctx.navigate(`/page/${page + 1}`);
     if (delta < 0 && page > 1) ctx.navigate(`/page/${page - 1}`);
-  };
-  container.addEventListener('touchstart', onTouchStart, { passive: true });
-  container.addEventListener('touchend', onTouchEnd, { passive: true });
+  }, { passive: true });
 
   const onKeyDown = (event) => {
     if (/** @type {KeyboardEvent} */ (event).key === 'ArrowLeft' && page < 604) ctx.navigate(`/page/${page + 1}`);
