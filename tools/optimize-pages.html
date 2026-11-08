@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>أداة تصغير صور المصحف — موقع القرآن الكريم</title>
+    <style>
+      :root {
+        --bg: #f6ecd9; --card: #fbf5e8; --text: #3b3124; --muted: #7a6b52;
+        --border: #ddcfae; --accent: #6b5333; --ok: #2f6b3f; --bad: #a3352b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--bg); color: var(--text);
+        font-family: 'Segoe UI', Tahoma, system-ui, sans-serif; line-height: 1.8;
+      }
+      main { max-width: 820px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+      h1 { font-size: 1.4rem; margin: 0 0 0.2rem; }
+      .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 1.2rem; }
+      .card {
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: 1rem;
+      }
+      label { font-weight: 600; font-size: 0.92rem; display: block; margin-bottom: 0.25rem; }
+      input[type='number'], select {
+        font: inherit; padding: 0.4rem 0.6rem; border: 1px solid var(--border);
+        border-radius: 9px; background: #fff; color: var(--text); width: 8rem;
+      }
+      .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
+      button {
+        font: inherit; font-weight: 700; cursor: pointer; border-radius: 999px;
+        padding: 0.55rem 1.3rem; border: 1px solid var(--accent);
+        background: var(--accent); color: #fdf8ee;
+      }
+      button.secondary { background: transparent; color: var(--accent); }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      #track { height: 10px; border-radius: 999px; background: #ece0c8; border: 1px solid var(--border); overflow: hidden; }
+      #bar { height: 100%; width: 0; background: var(--accent); transition: width 150ms linear; }
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin-top: 0.8rem; }
+      .stat { background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 0.5rem 0.7rem; font-size: 0.88rem; }
+      .stat b { display: block; font-size: 1.05rem; }
+      #log {
+        margin-top: 0.8rem; max-height: 11rem; overflow: auto; font-size: 0.84rem;
+        background: #fff; border: 1px solid var(--border); border-radius: 9px;
+        padding: 0.5rem 0.7rem; direction: ltr; text-align: left; white-space: pre-wrap;
+        font-family: ui-monospace, Consolas, monospace;
+      }
+      ol { padding-inline-start: 1.2rem; margin: 0.4rem 0; font-size: 0.92rem; }
+      code { background: #fff; border: 1px solid var(--border); border-radius: 5px; padding: 0.05em 0.35em; direction: ltr; display: inline-block; }
+      .note { font-size: 0.86rem; color: var(--muted); }
+      .ok { color: var(--ok); font-weight: 700; }
+      .bad { color: var(--bad); font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>أداة تصغير صور المصحف</h1>
+      <p class="sub">
+        تُنزّل صفحات المصحف الـ٦٠٤ من المصدر، وتُصغّرها، وتُخرج ملفًا واحدًا جاهزًا
+        لرفعه إلى المستودع. لا تحتاج تثبيت أي شيء — افتح هذا الملف في متصفحك فقط.
+      </p>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <label for="from">من صفحة</label>
+            <input id="from" type="number" min="1" max="604" value="1" />
+          </div>
+          <div>
+            <label for="to">إلى صفحة</label>
+            <input id="to" type="number" min="1" max="604" value="5" />
+          </div>
+          <div>
+            <label for="width">العرض (بكسل)</label>
+            <select id="width">
+              <option value="600">٦٠٠ — أخف</option>
+              <option value="800" selected>٨٠٠ — متوازن (موصى به)</option>
+              <option value="1000">١٠٠٠ — أوضح</option>
+            </select>
+          </div>
+          <div>
+            <label for="quality">الجودة</label>
+            <select id="quality">
+              <option value="0.6">٦٠٪</option>
+              <option value="0.72" selected>٧٢٪</option>
+              <option value="0.85">٨٥٪</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 1rem">
+          <button id="start">ابدأ</button>
+          <button id="stop" class="secondary" disabled>إيقاف</button>
+        </div>
+        <p class="note" style="margin-bottom: 0">
+          ابدأ بـ ٥ صفحات أولًا، افتح الناتج وتأكد من وضوح الخط، ثم شغّل النطاق الكامل.
+        </p>
+      </div>
+
+      <div class="card">
+        <div id="track"><div id="bar"></div></div>
+        <div class="stats">
+          <div class="stat">الصفحات <b id="s-pages">٠ / ٠</b></div>
+          <div class="stat">الأصل <b id="s-orig">٠</b></div>
+          <div class="stat">بعد التصغير <b id="s-new">٠</b></div>
+          <div class="stat">التوفير <b id="s-ratio">—</b></div>
+        </div>
+        <div id="log">جاهز.</div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size: 1rem; margin: 0 0 0.4rem">بعد انتهاء الأداة</h2>
+        <ol>
+          <li>ستُحمَّل عندك حزمة اسمها <code>quran-pages.zip</code>.</li>
+          <li>فُكّ ضغطها ستجد مجلدًا اسمه <code>pages</code> فيه الصور.</li>
+          <li>انسخ مجلد <code>pages</code> كاملًا إلى جذر مشروع <code>quran-web-v1</code>.</li>
+          <li>ارفع المشروع من GitHub Desktop كالعادة.</li>
+          <li>أخبرني لأفعّل المصدر الجديد في الكود (سطر واحد).</li>
+        </ol>
+        <p class="note">
+          الناتج يذهب إلى مستودعك نفسه، فلا يعتمد الموقع على أي خدمة خارجية للصور.
+        </p>
+      </div>
+    </main>
+
+    <script>
+      // ----------------------------------------------------------------- sources
+      const SOURCES = [
+        (n) => `https://cdn.jsdelivr.net/gh/sufone/medina-mushaf@master/png-d150/${n}.png`,
+        (n) => `https://raw.githubusercontent.com/sufone/medina-mushaf/master/png-d150/${n}.png`,
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const logBox = $('log');
+      let running = false;
+      let cancelled = false;
+
+      const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+      const ar = (value) => String(value).replace(/[0-9]/g, (d) => AR[Number(d)]);
+      const kb = (bytes) => `${ar(Math.round(bytes / 1024))} ك.ب`;
+      const mb = (bytes) => `${ar((bytes / 1048576).toFixed(1))} م.ب`;
+
+      function log(line) {
+        logBox.textContent += `\n${line}`;
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      // ------------------------------------------------------------ zip (store)
+      // Minimal ZIP writer: no compression (WebP is already compressed).
+      const CRC_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i += 1) {
+          let c = i;
+          for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i += 1) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function dosDateTime(date) {
+        const time = ((date.getHours() & 0x1f) << 11) | ((date.getMinutes() & 0x3f) << 5) | ((date.getSeconds() / 2) & 0x1f);
+        const day = (((date.getFullYear() - 1980) & 0x7f) << 9) | (((date.getMonth() + 1) & 0x0f) << 5) | (date.getDate() & 0x1f);
+        return { time, day };
+      }
+
+      /**
+       * @param {{name:string, data:Uint8Array}[]} files
+       * @returns {Blob}
+       */
+      function makeZip(files) {
+        const { time, day } = dosDateTime(new Date());
+        const encoder = new TextEncoder();
+        const chunks = [];
+        const central = [];
+        let offset = 0;
+
+        for (const file of files) {
+          const nameBytes = encoder.encode(file.name);
+          const crc = crc32(file.data);
+          const size = file.data.length;
+
+          const local = new DataView(new ArrayBuffer(30));
+          local.setUint32(0, 0x04034b50, true);
+          local.setUint16(4, 20, true);
+          local.setUint16(6, 0x0800, true);
+          local.setUint16(8, 0, true);
+          local.setUint16(10, time, true);
+          local.setUint16(12, day, true);
+          local.setUint32(14, crc, true);
+          local.setUint32(18, size, true);
+          local.setUint32(22, size, true);
+          local.setUint16(26, nameBytes.length, true);
+          local.setUint16(28, 0, true);
+          chunks.push(new Uint8Array(local.buffer), nameBytes, file.data);
+
+          const header = new DataView(new ArrayBuffer(46));
+          header.setUint32(0, 0x02014b50, true);
+          header.setUint16(4, 20, true);
+          header.setUint16(6, 20, true);
+          header.setUint16(8, 0x0800, true);
+          header.setUint16(10, 0, true);
+          header.setUint16(12, time, true);
+          header.setUint16(14, day, true);
+          header.setUint32(16, crc, true);
+          header.setUint32(20, size, true);
+          header.setUint32(24, size, true);
+          header.setUint16(28, nameBytes.length, true);
+          header.setUint32(42, offset, true);
+          central.push(new Uint8Array(header.buffer), nameBytes);
+
+          offset += 30 + nameBytes.length + size;
+        }
+
+        const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+        const end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true);
+        end.setUint16(8, files.length, true);
+        end.setUint16(10, files.length, true);
+        end.setUint32(12, centralSize, true);
+        end.setUint32(16, offset, true);
+
+        return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+      }
+
+      // ------------------------------------------------------------- conversion
+      async function toWebp(blob, width, quality) {
+        const bitmap = await createImageBitmap(blob);
+        const scale = Math.min(1, width / bitmap.width);
+        const w = Math.max(1, Math.round(bitmap.width * scale));
+        const h = Math.max(1, Math.round(bitmap.height * scale));
+
+        if (typeof OffscreenCanvas !== 'undefined') {
+          const canvas = new OffscreenCanvas(w, h);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(bitmap, 0, 0, w, h);
+          bitmap.close?.();
+          return canvas.convertToBlob({ type: 'image/webp', quality });
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+        bitmap.close?.();
+        return new Promise((resolve, reject) =>
+          canvas.toBlob((out) => (out ? resolve(out) : reject(new Error('تعذّر الترميز'))), 'image/webp', quality),
+        );
+      }
+
+      async function fetchPage(n) {
+        let lastError;
+        for (const build of SOURCES) {
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            const response = await fetch(build(n), { mode: 'cors', credentials: 'omit' });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return await response.blob();
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        throw lastError ?? new Error('فشل الجلب');
+      }
+
+      // -------------------------------------------------------------------- run
+      async function run() {
+        const from = Math.max(1, Math.min(604, Number($('from').value) || 1));
+        const to = Math.max(from, Math.min(604, Number($('to').value) || from));
+        const width = Number($('width').value) || 800;
+        const quality = Number($('quality').value) || 0.72;
+
+        running = true;
+        cancelled = false;
+        $('start').disabled = true;
+        $('stop').disabled = false;
+        logBox.textContent = `البدء: الصفحات ${from}–${to} · العرض ${width} · الجودة ${quality}`;
+
+        const files = [];
+        let originalBytes = 0;
+        let newBytes = 0;
+        const total = to - from + 1;
+        const started = Date.now();
+
+        for (let n = from; n <= to; n += 1) {
+          if (cancelled) {
+            log('أُوقف يدويًا.');
+            break;
+          }
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            const original = await fetchPage(n);
+            originalBytes += original.size;
+            // eslint-disable-next-line no-await-in-loop
+            const webp = await toWebp(original, width, quality);
+            newBytes += webp.size;
+            files.push({ name: `pages/${n}.webp`, data: new Uint8Array(await webp.arrayBuffer()) });
+            log(`${n}.webp — ${kb(original.size)} → ${kb(webp.size)}`);
+          } catch (error) {
+            log(`صفحة ${n}: فشلت (${error.message})`);
+          }
+
+          const done = n - from + 1;
+          $('bar').style.width = `${Math.round((done / total) * 100)}%`;
+          $('s-pages').textContent = `${ar(done)} / ${ar(total)}`;
+          $('s-orig').textContent = mb(originalBytes);
+          $('s-new').textContent = mb(newBytes);
+          $('s-ratio').textContent = originalBytes
+            ? `${ar(Math.round((1 - newBytes / originalBytes) * 100))}٪ أوفر`
+            : '—';
+        }
+
+        if (files.length) {
+          log('جارٍ تجهيز الحزمة…');
+          const zip = makeZip(files);
+          const url = URL.createObjectURL(zip);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'quran-pages.zip';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          const seconds = Math.round((Date.now() - started) / 1000);
+          log(`تمّت ${ar(files.length)} صفحة في ${ar(seconds)} ثانية — الحزمة ${mb(zip.size)}`);
+          logBox.innerHTML += '\n<span class="ok">تم التحميل: quran-pages.zip</span>';
+        } else {
+          logBox.innerHTML += '\n<span class="bad">لم تُنتَج أي صورة.</span>';
+        }
+
+        running = false;
+        $('start').disabled = false;
+        $('stop').disabled = true;
+      }
+
+      $('start').addEventListener('click', run);
+      $('stop').addEventListener('click', () => {
+        cancelled = true;
+      });
+      window.addEventListener('beforeunload', (event) => {
+        if (running) event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

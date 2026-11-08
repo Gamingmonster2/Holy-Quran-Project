@@ -1,5 +1,6 @@
 import {
-  MAX_CACHED_PAGES, createPageImages, formatBytes, pageCacheKey, pageImageCandidates, pruneIndex,
+  MAX_CACHED_PAGES, createPageImages, formatBytes, pageCacheKey, pageImageCandidates,
+  pruneIndex, resetLocalPagesProbe,
 } from '../src/data/pages.js';
 import { createCache } from '../src/data/cache.js';
 import { assertDeepEqual, assertEqual, assertIncludes, assertTrue, test, fakeFetch } from './harness.mjs';
@@ -8,10 +9,13 @@ import { assertDeepEqual, assertEqual, assertIncludes, assertTrue, test, fakeFet
  * A `fetch` stub that returns a fake image response. `body` is null so the
  * loader takes its "no streaming" path, which is what a test can observe.
  */
-function fakeImageFetch(bytes = 2048, type = 'image/png') {
+function fakeImageFetch(bytes = 2048, type = 'image/png', failOn = []) {
   const calls = [];
   const impl = async (url) => {
     calls.push(String(url));
+    if (failOn.some((fragment) => String(url).includes(fragment))) {
+      return { ok: false, status: 404, headers: { get: () => null } };
+    }
     return {
       ok: true,
       status: 200,
@@ -31,14 +35,15 @@ async function makePages(fetchImpl, options = {}) {
   const pages = createPageImages({
     fetchImpl,
     cache: await createCache({ preferMemory: true }),
+    // Deterministic by default: the automatic `./pages/` probe is opt-in here.
+    localBase: null,
     ...options,
   });
   return pages;
 }
 
 test('page image candidates put a custom mirror first and keep the defaults', () => {
-  const plain = pageImageCandidates(7);
-  assertTrue(plain.length >= 4);
+  const plain = pageImageCandidates(7);  assertTrue(plain.length >= 4);
   assertTrue(plain.some((url) => url.endsWith('/7.png')));
   assertIncludes(plain[0], 'jsdelivr.net/gh/sufone/medina-mushaf');
 
@@ -129,4 +134,50 @@ test('prefetch fills the cache in the background', async () => {
   const pages = await makePages(fakeImageFetch(512));
   assertEqual(await pages.prefetch(4), true);
   assertTrue((await pages.peek(4)) instanceof Blob);
+});
+
+// -------------------------------------------------- optimised (local) pages
+
+test('optimised same-origin pages take priority when present', async () => {
+  const fetchImpl = fakeImageFetch(300);
+  const pages = await makePages(fetchImpl);
+  const result = await pages.load(12, { localBase: './pages' });
+  assertEqual(fetchImpl.calls[0], './pages/12.webp');
+  assertEqual(result.bytes, 300);
+});
+
+test('the optimised folder is auto-detected once per session', async () => {
+  resetLocalPagesProbe();
+  const fetchImpl = fakeImageFetch(400);
+  const pages = await makePages(fetchImpl, { localBase: undefined });
+  await pages.load(2);
+  await pages.load(3);
+  const probes = fetchImpl.calls.filter((url) => url.endsWith('/pages/1.webp'));
+  assertEqual(probes.length, 1, 'the probe must be memoised');
+  assertTrue(fetchImpl.calls.includes('./pages/2.webp'));
+});
+
+test('without the optimised folder only the remote mirrors are used', async () => {
+  resetLocalPagesProbe();
+  const fetchImpl = fakeImageFetch(500);
+  const pages = await makePages(fetchImpl, { localBase: null });
+  await pages.load(5);
+  assertTrue(fetchImpl.calls.every((url) => !url.endsWith('.webp')), 'no local webp request may be made');
+  assertIncludes(fetchImpl.calls[0], 'medina-mushaf');
+});
+
+test('a failed probe leaves the remote mirrors in charge', async () => {
+  resetLocalPagesProbe();
+  const fetchImpl = fakeImageFetch(512, 'image/png', ['/pages/1.webp']);
+  const pages = await makePages(fetchImpl, { localBase: undefined });
+  const result = await pages.load(6);
+  assertEqual(result.direct, false);
+  assertIncludes(fetchImpl.calls[0], '/pages/1.webp');
+  assertIncludes(fetchImpl.calls[1], 'medina-mushaf');
+});
+
+test('candidates can include the optimised folder', () => {
+  const list = pageImageCandidates(9, null, './pages');
+  assertEqual(list[0], './pages/9.webp');
+  assertEqual(list.length, 5);
 });

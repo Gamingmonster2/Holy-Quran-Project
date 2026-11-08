@@ -35,16 +35,56 @@ export const PAGE_MIRRORS = [
 /** How many pages are kept in IndexedDB (~1.9 MB each). */
 export const MAX_CACHED_PAGES = 20;
 
+/**
+ * Folder the optional, locally-hosted *optimised* pages live in.
+ *
+ * `tools/optimize-pages.html` produces `pages/1.webp … pages/604.webp`, roughly
+ * ten times smaller than the upstream PNGs. Drop that folder in the project root
+ * and it is used automatically: `pages/1.webp` is probed once per session and,
+ * when present, becomes the first (same-origin, no third-party) source. Without
+ * it nothing changes.
+ */
+export const LOCAL_PAGE_BASE = './pages';
+
+/** @type {boolean|undefined} memoised probe result */
+let localPagesProbe;
+
+/**
+ * @param {typeof fetch} fetchImpl
+ * @returns {Promise<boolean>}
+ */
+export async function hasLocalPages(fetchImpl) {
+  if (localPagesProbe !== undefined) return localPagesProbe;
+  try {
+    const response = await fetchImpl(`${LOCAL_PAGE_BASE}/1.webp`, {
+      method: 'HEAD',
+      mode: 'cors',
+      credentials: 'omit',
+    });
+    localPagesProbe = Boolean(response?.ok);
+  } catch {
+    localPagesProbe = false;
+  }
+  return localPagesProbe;
+}
+
+/** Forget the memoised probe (used by tests). */
+export function resetLocalPagesProbe() {
+  localPagesProbe = undefined;
+}
+
 const BLOB_KEY = (page) => `page-image:${page}:v1`;
 const INDEX_KEY = 'page-image-index:v1';
 
 /**
  * @param {number} page
  * @param {string} [customBase] e.g. "https://my.mirror/pages"
+ * @param {string} [localBase] optimised same-origin folder, when detected
  */
-export function pageImageCandidates(page, customBase) {
+export function pageImageCandidates(page, customBase, localBase) {
   const list = [];
   if (customBase) list.push(`${customBase.replace(/\/+$/, '')}/${page}.png`);
+  if (localBase) list.push(`${localBase.replace(/\/+$/, '')}/${page}.webp`);
   list.push(...PAGE_MIRRORS.map((build) => build(page)));
   return list;
 }
@@ -115,6 +155,12 @@ async function fetchWithProgress(fetchImpl, url, onProgress, signal) {
 export function createPageImages(options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch?.bind(globalThis);
   const maxCachedPages = options.maxCachedPages ?? MAX_CACHED_PAGES;
+  /**
+   * How to find the optimised pages: `undefined` = probe automatically,
+   * `null` = never, a string = use that folder.
+   * @type {string|null|undefined}
+   */
+  const defaultLocalBase = options.localBase;
   /** @type {Promise<any>} */
   let cachePromise = options.cache ? Promise.resolve(options.cache) : createCache();
   /** @type {Map<number, string>} page → object URL created this session */
@@ -173,7 +219,14 @@ export function createPageImages(options = {}) {
         return { url, source: 'cache', bytes: cached.size, cached: true, direct: false };
       }
 
-      const candidates = pageImageCandidates(page, loadOptions.customBase);
+      // 1b. is an optimised, same-origin copy available? (probed once)
+      const requestedLocal = loadOptions.localBase !== undefined ? loadOptions.localBase : defaultLocalBase;
+      let localBase = '';
+      if (requestedLocal === null) localBase = '';
+      else if (typeof requestedLocal === 'string') localBase = requestedLocal;
+      else localBase = (await hasLocalPages(fetchImpl)) ? LOCAL_PAGE_BASE : '';
+
+      const candidates = pageImageCandidates(page, loadOptions.customBase, localBase);
 
       // 2. try to download with progress (only mirrors that allow CORS).
       for (const url of candidates.slice(0, 2)) {
